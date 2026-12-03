@@ -1,0 +1,29 @@
+.env
+.env.*
+!.env.example
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+node_modules/
+dist/
+coverage/
+data/local/*
+!data/local/.gitkeep
+celerybeat-schedule*
+*.log
+backups/
+.manus/
+# Docker Desktop generated these from the live .env; they contain credentials.
+bridge/
+# Live scan evidence includes private application research data.
+verification/
+# Local deployment reports and editor artifacts are not source deliverables.
+UPDATE-VERIFICATION-*.md
+SEC-COMPLETION-VERIFIED-*.md
+.manus-*.tmp
+*.dump
+*.sqlite
+*.sqlite3
+*.pem
+*.key

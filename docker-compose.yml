@@ -1,0 +1,86 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: finance_jobs
+      POSTGRES_USER: finance_jobs
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change-me-local}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U finance_jobs -d finance_jobs"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  api:
+    image: finance-job-command-center-api:local
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+psycopg://finance_jobs:${POSTGRES_PASSWORD:-change-me-local}@postgres:5432/finance_jobs
+      REDIS_URL: redis://redis:6379/0
+      LOCAL_DATA_DIR: /app/data/local
+    volumes:
+      - ./data/local:/app/data/local
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+
+  worker:
+    image: finance-job-command-center-api:local
+    command: celery -A app.tasks.celery_app worker --loglevel=INFO
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+psycopg://finance_jobs:${POSTGRES_PASSWORD:-change-me-local}@postgres:5432/finance_jobs
+      REDIS_URL: redis://redis:6379/0
+      LOCAL_DATA_DIR: /app/data/local
+    volumes:
+      - ./data/local:/app/data/local
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  beat:
+    image: finance-job-command-center-api:local
+    command: celery -A app.tasks.celery_app beat --loglevel=INFO
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+psycopg://finance_jobs:${POSTGRES_PASSWORD:-change-me-local}@postgres:5432/finance_jobs
+      REDIS_URL: redis://redis:6379/0
+      LOCAL_DATA_DIR: /app/data/local
+    volumes:
+      - ./data/local:/app/data/local
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  frontend:
+    image: finance-job-command-center-frontend:local
+    ports:
+      - "127.0.0.1:8080:80"
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  postgres_data:
